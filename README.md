@@ -24,6 +24,8 @@ Codex CLI и OpenAI API подключаются только через `LLM_PR
 - `/history` - последние 10 сообщений текущего чата.
 - `/historystats` - количество чатов, сообщений и размер истории.
 - `/summarize` - вручную создать сводку текущего чата.
+- `/llmtest` - отправляет в LLM тест `Ответь одним словом: работает`.
+- `/llmstatus` - показывает provider, доступность Codex и время последнего успешного запроса.
 - `/myid` - Telegram user id отправителя.
 - `/chatid` - id текущего чата.
 
@@ -74,6 +76,14 @@ Codex CLI и OpenAI API подключаются только через `LLM_PR
 
 При вызове агента бот берет последние `HISTORY_LIMIT` сообщений из этого же чата и передает их в приватный LLM-контекст. Пользователь не видит историю, количество сообщений, количество файлов памяти и системные данные.
 
+В LLM передаются только:
+
+- роль агента;
+- память;
+- summaries;
+- история;
+- вопрос пользователя.
+
 ## Summaries
 
 Сводки сохраняются в memory repo:
@@ -113,11 +123,31 @@ LLM_PROVIDER=openai
 
 ### Codex CLI
 
-Для `LLM_PROVIDER=codex` используется subprocess.
+`codex` - основной provider по умолчанию.
+
+Для `LLM_PROVIDER=codex` используется subprocess:
 
 ```text
+codex exec
+```
+
+Prompt передается через stdin, чтобы не показывать контекст в аргументах процесса.
+
+Настройки:
+
+```text
+LLM_PROVIDER=codex
 CODEX_COMMAND=codex
-CODEX_TIMEOUT_SECONDS=90
+CODEX_TIMEOUT_SECONDS=60
+```
+
+Если Codex завершился с ошибкой или не ответил за 60 секунд, бот пишет ошибку в лог и возвращает пользователю понятное сообщение.
+
+Проверка:
+
+```text
+/llmstatus
+/llmtest
 ```
 
 ### OpenAI API
@@ -201,11 +231,11 @@ MEMORY_REPO_URL=
 MEMORY_LOCAL_PATH=./memory
 HISTORY_LIMIT=30
 SUMMARY_INTERVAL=100
-LLM_PROVIDER=
+LLM_PROVIDER=codex
 OPENAI_API_KEY=
 OPENAI_MODEL=gpt-5.2
 CODEX_COMMAND=codex
-CODEX_TIMEOUT_SECONDS=90
+CODEX_TIMEOUT_SECONDS=60
 MAX_CHAIN_DEPTH=1
 ```
 

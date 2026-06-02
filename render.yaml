@@ -18,7 +18,7 @@ services:
       - key: SUMMARY_INTERVAL
         value: "100"
       - key: LLM_PROVIDER
-        sync: false
+        value: codex
       - key: OPENAI_API_KEY
         sync: false
       - key: OPENAI_MODEL
@@ -26,6 +26,6 @@ services:
       - key: CODEX_COMMAND
         value: codex
       - key: CODEX_TIMEOUT_SECONDS
-        value: "90"
+        value: "60"
       - key: MAX_CHAIN_DEPTH
         value: "1"
