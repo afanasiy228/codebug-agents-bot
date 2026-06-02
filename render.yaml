@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: codebug-agents-bot
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: python src/main.py
+    envVars:
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_ALLOWED_CHAT_ID
+        sync: false
+      - key: MEMORY_REPO_URL
+        sync: false
+      - key: MEMORY_LOCAL_PATH
+        value: ./memory
+      - key: CODEX_COMMAND
+        value: codex
+      - key: CODEX_TIMEOUT_SECONDS
+        value: "90"
+      - key: MAX_CHAIN_DEPTH
+        value: "1"
+      - key: HISTORY_LIMIT
+        value: "40"
