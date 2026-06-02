@@ -25,7 +25,7 @@
 ## Будущий поток обработки
 
 1. Telegram отправляет update в приложение.
-2. Бот проверяет `TELEGRAM_ALLOWED_CHAT_ID`.
+2. Бот проверяет `TELEGRAM_ALLOWED_USER_IDS`.
 3. Router выбирает агента или цепочку агентов.
 4. Memory загружает релевантные markdown-файлы из `codebug-memory`.
 5. History добавляет последние сообщения в контекст.
@@ -39,7 +39,7 @@
 Ключевые параметры для текущего запуска:
 
 - `TELEGRAM_BOT_TOKEN` - токен будущего Telegram-бота.
-- `TELEGRAM_ALLOWED_CHAT_ID` - разрешенный чат для управления ботом. Если не задан, бот отвечает везде и пишет warning в лог.
+- `TELEGRAM_ALLOWED_USER_IDS` - whitelist Telegram user id. Если не задан, бот работает в dev-режиме, отвечает всем пользователям и пишет warning в лог.
 - `MEMORY_REPO_URL` - URL репозитория памяти.
 - `MEMORY_LOCAL_PATH` - локальный путь для памяти.
 
@@ -70,6 +70,8 @@ TELEGRAM_BOT_TOKEN=YOUR_TOKEN python3 -m src.bot
 - `/ping` - отвечает `pong`.
 - `/status` - отвечает `Bot online`.
 - `/help` - показывает список команд.
+- `/myid` - показывает Telegram user id отправителя.
+- `/chatid` - показывает id текущего чата.
 - `/memory` - показывает состояние репозитория памяти.
 
 Агентские сообщения обрабатываются только если текст начинается с имени агента:
@@ -81,6 +83,30 @@ TELEGRAM_BOT_TOKEN=YOUR_TOKEN python3 -m src.bot
 - `Макс насколько сложно это реализовать?`
 
 Если сообщение не начинается с имени агента, бот молчит.
+
+## Whitelist Пользователей
+
+Бот может работать в любых группах, но отвечает только пользователям из `TELEGRAM_ALLOWED_USER_IDS`.
+
+Формат:
+
+```text
+TELEGRAM_ALLOWED_USER_IDS=123456789,987654321
+```
+
+Чтобы узнать свой user id, временно оставьте `TELEGRAM_ALLOWED_USER_IDS` пустым и отправьте боту:
+
+```text
+/myid
+```
+
+Ответ:
+
+```text
+User ID: 123456789
+```
+
+После этого добавьте один или несколько id через запятую. Команда `/chatid` показывает id текущего чата и полезна для диагностики групп, но доступ теперь ограничивается именно пользователями, а не чатами.
 
 ## Подключение codebug-memory
 
@@ -96,7 +122,7 @@ TELEGRAM_BOT_TOKEN=YOUR_TOKEN python3 -m src.bot
 
 ```text
 TELEGRAM_BOT_TOKEN=
-TELEGRAM_ALLOWED_CHAT_ID=
+TELEGRAM_ALLOWED_USER_IDS=123456789,987654321
 MEMORY_REPO_URL=
 MEMORY_LOCAL_PATH=./memory
 ```

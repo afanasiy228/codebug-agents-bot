@@ -9,7 +9,7 @@ class Settings:
     """Environment-driven runtime settings."""
 
     telegram_bot_token: str
-    telegram_allowed_chat_id: str
+    telegram_allowed_user_ids: str
     memory_repo_url: str
     memory_local_path: str
     codex_command: str
@@ -26,7 +26,7 @@ def load_settings() -> Settings:
     """
     return Settings(
         telegram_bot_token=os.getenv("TELEGRAM_BOT_TOKEN", ""),
-        telegram_allowed_chat_id=os.getenv("TELEGRAM_ALLOWED_CHAT_ID", ""),
+        telegram_allowed_user_ids=os.getenv("TELEGRAM_ALLOWED_USER_IDS", ""),
         memory_repo_url=os.getenv("MEMORY_REPO_URL", ""),
         memory_local_path=os.getenv("MEMORY_LOCAL_PATH", "./memory"),
         codex_command=os.getenv("CODEX_COMMAND", "codex"),
