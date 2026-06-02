@@ -13,11 +13,3 @@ services:
         sync: false
       - key: MEMORY_LOCAL_PATH
         value: ./memory
-      - key: CODEX_COMMAND
-        value: codex
-      - key: CODEX_TIMEOUT_SECONDS
-        value: "90"
-      - key: MAX_CHAIN_DEPTH
-        value: "1"
-      - key: HISTORY_LIMIT
-        value: "40"
