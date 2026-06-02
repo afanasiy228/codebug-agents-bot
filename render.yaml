@@ -15,3 +15,17 @@ services:
         value: ./memory
       - key: HISTORY_LIMIT
         value: "30"
+      - key: SUMMARY_INTERVAL
+        value: "100"
+      - key: LLM_PROVIDER
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENAI_MODEL
+        value: gpt-5.2
+      - key: CODEX_COMMAND
+        value: codex
+      - key: CODEX_TIMEOUT_SECONDS
+        value: "90"
+      - key: MAX_CHAIN_DEPTH
+        value: "1"
