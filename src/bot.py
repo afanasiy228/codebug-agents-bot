@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dotenv import load_dotenv
 from telegram import Update
+from telegram.error import TelegramError
 from telegram.ext import Application, CommandHandler, ContextTypes
 
 try:
@@ -59,6 +60,34 @@ def create_bot(settings: Settings) -> Application:
     application.add_handler(CommandHandler("help", help_command))
     application.add_handler(CommandHandler("status", status_command))
     return application
+
+
+async def start_bot_polling(application: Application) -> None:
+    """Start Telegram polling without blocking the FastAPI event loop."""
+    if application.updater is None:
+        raise RuntimeError("Telegram application was created without an updater")
+
+    def error_callback(error: TelegramError) -> None:
+        application.create_task(application.process_error(error=error, update=None))
+
+    await application.initialize()
+    await application.updater.start_polling(
+        bootstrap_retries=0,
+        drop_pending_updates=False,
+        error_callback=error_callback,
+    )
+    await application.start()
+
+
+async def stop_bot_polling(application: Application) -> None:
+    """Stop Telegram polling and shut down the application cleanly."""
+    if application.updater is not None and application.updater.running:
+        await application.updater.stop()
+
+    if application.running:
+        await application.stop()
+
+    await application.shutdown()
 
 
 def run_bot() -> None:
