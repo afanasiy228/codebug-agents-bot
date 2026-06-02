@@ -3,7 +3,7 @@ services:
     name: codebug-agents-bot
     runtime: python
     buildCommand: pip install -r requirements.txt
-    startCommand: python src/main.py
+    startCommand: uvicorn src.main:app --host 0.0.0.0 --port $PORT
     envVars:
       - key: TELEGRAM_BOT_TOKEN
         sync: false

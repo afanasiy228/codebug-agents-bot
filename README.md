@@ -2,15 +2,15 @@
 
 Каркас будущей системы Telegram AI-агентов для проекта CodeBug.
 
-На этом этапе проект содержит только архитектуру, документацию и точки расширения. Telegram-бот, Render-деплой, Codex CLI и бизнес-логика агентов пока намеренно не реализованы.
+На этом этапе проект содержит архитектуру, документацию, точки расширения и минимальный FastAPI health-сервер для первого запуска на Render. Telegram-бот, Codex CLI, Obsidian/project memory и бизнес-логика агентов пока намеренно не реализованы.
 
 ## Назначение
 
-Будущий бот будет принимать сообщения в Telegram, выбирать подходящего AI-агента, подмешивать память проекта из отдельного репозитория `codebug-memory`, запускать Codex CLI и возвращать результат пользователю.
+Сейчас приложение поднимает минимальный HTTP-сервер с health endpoints. В будущем бот будет принимать сообщения в Telegram, выбирать подходящего AI-агента, подмешивать память проекта из отдельного репозитория `codebug-memory`, запускать Codex CLI и возвращать результат пользователю.
 
 ## Архитектура
 
-- `src/main.py` - точка входа приложения.
+- `src/main.py` - FastAPI app и health/status endpoints.
 - `src/bot.py` - будущая инициализация Telegram-клиента и обработчиков.
 - `src/config.py` - загрузка настроек из переменных окружения.
 - `src/router.py` - маршрутизация сообщений к агентам.
@@ -47,10 +47,79 @@
 - `MAX_CHAIN_DEPTH` - максимальная глубина делегирования между агентами.
 - `HISTORY_LIMIT` - лимит сообщений истории.
 
+## Локальный запуск
+
+Установить зависимости:
+
+```bash
+pip install -r requirements.txt
+```
+
+Запустить сервер:
+
+```bash
+python3 -m uvicorn src.main:app --host 0.0.0.0 --port 8000
+```
+
+После запуска сервис будет доступен на `http://localhost:8000`.
+
+## Деплой на Render
+
+`render.yaml` описывает минимальный web service.
+
+Build command:
+
+```bash
+pip install -r requirements.txt
+```
+
+Start command:
+
+```bash
+uvicorn src.main:app --host 0.0.0.0 --port $PORT
+```
+
+Render сам передает переменную `PORT`, поэтому в коде не нужно задавать порт вручную.
+
+## Проверка /health
+
+Локально:
+
+```bash
+curl http://localhost:8000/health
+curl http://localhost:8000/status
+```
+
+Ожидаемые ответы:
+
+```json
+{"status":"ok"}
+```
+
+```json
+{"service":"codebug-agents-bot","status":"ok","version":"0.1.0"}
+```
+
+После деплоя на Render проверка будет выглядеть так:
+
+```bash
+curl https://YOUR_RENDER_SERVICE_URL/health
+```
+
+## Подключение pinger
+
+Чтобы бесплатный Render-сервис не засыпал, можно подключить внешний pinger и дергать endpoint:
+
+```text
+https://YOUR_RENDER_SERVICE_URL/health
+```
+
+Рекомендуемый интервал: 5-10 минут. Для pinger не нужны Telegram-токены, Codex CLI или доступ к репозиторию памяти.
+
 ## Следующие этапы
 
 - Подключить Telegram runtime.
 - Реализовать синхронизацию `codebug-memory`.
 - Описать промпты и правила каждого агента.
 - Добавить запуск Codex CLI через `codex_runner.py`.
-- Подготовить Render-деплой после стабилизации runtime.
+- Расширить Render-конфигурацию после появления полноценного runtime.
