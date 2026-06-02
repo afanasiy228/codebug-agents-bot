@@ -1,25 +1,72 @@
-"""Telegram bot construction layer.
+"""Minimal Telegram bot runtime.
 
-This module will eventually own aiogram/python-telegram-bot setup,
-middlewares, command registration, and lifecycle hooks.
+This module implements only service commands. Agents, Obsidian memory, and
+Codex CLI integrations are intentionally not connected yet.
 """
 
-from dataclasses import dataclass
+from __future__ import annotations
 
-from config import Settings
+from dotenv import load_dotenv
+from telegram import Update
+from telegram.ext import Application, CommandHandler, ContextTypes
+
+try:
+    from .config import Settings, load_settings
+except ImportError:  # Allows running this file directly as `python src/bot.py`.
+    from config import Settings, load_settings
 
 
-@dataclass(frozen=True)
-class BotRuntime:
-    """Placeholder object describing the prepared bot runtime."""
+HELP_TEXT = "\n".join(
+    (
+        "CodeBug Agents Bot",
+        "",
+        "Available commands:",
+        "/ping - check bot response",
+        "/status - check bot status",
+        "/help - show this message",
+    )
+)
 
-    settings: Settings
+
+async def ping_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Reply to /ping."""
+    _ = context
+    if update.effective_message is not None:
+        await update.effective_message.reply_text("pong")
 
 
-def create_bot(settings: Settings) -> BotRuntime:
-    """Create a future Telegram bot runtime.
+async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Reply to /help."""
+    _ = context
+    if update.effective_message is not None:
+        await update.effective_message.reply_text(HELP_TEXT)
 
-    The actual Telegram client is not initialized yet because the current
-    milestone is project architecture only.
-    """
-    return BotRuntime(settings=settings)
+
+async def status_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Reply to /status."""
+    _ = context
+    if update.effective_message is not None:
+        await update.effective_message.reply_text("Bot online")
+
+
+def create_bot(settings: Settings) -> Application:
+    """Create a python-telegram-bot application with minimal commands."""
+    if not settings.telegram_bot_token:
+        raise RuntimeError("TELEGRAM_BOT_TOKEN is required to start the Telegram bot")
+
+    application = Application.builder().token(settings.telegram_bot_token).build()
+    application.add_handler(CommandHandler("ping", ping_command))
+    application.add_handler(CommandHandler("help", help_command))
+    application.add_handler(CommandHandler("status", status_command))
+    return application
+
+
+def run_bot() -> None:
+    """Load environment settings and start polling."""
+    load_dotenv()
+    application = create_bot(load_settings())
+    application.run_polling()
+
+
+if __name__ == "__main__":
+    run_bot()

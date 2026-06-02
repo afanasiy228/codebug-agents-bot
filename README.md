@@ -63,6 +63,18 @@ python3 -m uvicorn src.main:app --host 0.0.0.0 --port 8000
 
 После запуска сервис будет доступен на `http://localhost:8000`.
 
+Запустить минимального Telegram-бота:
+
+```bash
+TELEGRAM_BOT_TOKEN=YOUR_TOKEN python3 -m src.bot
+```
+
+Поддерживаемые команды:
+
+- `/ping` - отвечает `pong`.
+- `/status` - отвечает `Bot online`.
+- `/help` - показывает список команд.
+
 ## Деплой на Render
 
 `render.yaml` описывает минимальный web service.
