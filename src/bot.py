@@ -15,12 +15,18 @@ from telegram.error import TelegramError
 from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandler, filters
 
 try:
-    from .agents import AgentProfile, route_agent_message
+    from .agents import AGENTS, AgentProfile, build_agent_behavior_prompt, route_agent_message
     from .config import Settings, load_settings
+    from .history import (
+        append_history_message,
+        format_history_line,
+        get_recent_chat_messages,
+    )
     from .memory import build_context_summary, get_memory_status, load_memory_context
 except ImportError:  # Allows running this file directly as `python src/bot.py`.
-    from agents import AgentProfile, route_agent_message
+    from agents import AGENTS, AgentProfile, build_agent_behavior_prompt, route_agent_message
     from config import Settings, load_settings
+    from history import append_history_message, format_history_line, get_recent_chat_messages
     from memory import build_context_summary, get_memory_status, load_memory_context
 
 
@@ -35,6 +41,8 @@ HELP_TEXT = "\n".join(
         "/ping - check bot response",
         "/status - check bot status",
         "/memory - show memory repository status",
+        "/history - show recent chat messages",
+        "/agents - show agent roles",
         "/myid - show your Telegram user id",
         "/chatid - show current chat id",
         "/help - show this message",
@@ -119,8 +127,40 @@ async def memory_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     )
 
 
-async def agent_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    """Route group text messages that start with an agent name."""
+async def history_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Show recent chat history for the current chat."""
+    if not _is_user_allowed(update, context) or update.effective_message is None:
+        return
+
+    chat = update.effective_chat
+    if chat is None:
+        return
+
+    history = await asyncio.to_thread(get_recent_chat_messages, chat.id, 10)
+    if not history:
+        await update.effective_message.reply_text("История пока пустая.")
+        return
+
+    await update.effective_message.reply_text("\n".join(format_history_line(message) for message in history))
+
+
+async def agents_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Show available agents and their roles."""
+    if not _is_user_allowed(update, context) or update.effective_message is None:
+        return
+
+    lines = ["Агенты CodeBug:"]
+    for agent in AGENTS:
+        aliases = ", ".join(agent.aliases)
+        lines.append(f"- {agent.display_name} / {agent.role} ({agent.key}) - aliases: {aliases}")
+
+    await update.effective_message.reply_text("\n".join(lines))
+
+
+async def text_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Store ordinary text messages and route agent-addressed messages."""
+    await _save_text_history(update)
+
     if not _is_user_allowed(update, context) or update.effective_message is None:
         return
 
@@ -131,6 +171,10 @@ async def agent_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
 
     agent, user_question = routed
     settings = _get_settings(context)
+    chat = update.effective_chat
+    history = []
+    if chat is not None:
+        history = await asyncio.to_thread(get_recent_chat_messages, chat.id, settings.history_limit)
 
     try:
         memory_context = await asyncio.to_thread(load_memory_context, settings, agent.memory_files)
@@ -139,7 +183,7 @@ async def agent_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
         await update.effective_message.reply_text(f"{agent.display_name}: не удалось загрузить память: {error}")
         return
 
-    await update.effective_message.reply_text(_build_agent_stub_response(agent, user_question, memory_context))
+    await update.effective_message.reply_text(_build_agent_stub_response(agent, user_question, memory_context, history))
 
 
 def create_bot(settings: Settings) -> Application:
@@ -158,7 +202,9 @@ def create_bot(settings: Settings) -> Application:
     application.add_handler(CommandHandler("myid", myid_command))
     application.add_handler(CommandHandler("chatid", chatid_command))
     application.add_handler(CommandHandler("memory", memory_command))
-    application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, agent_message))
+    application.add_handler(CommandHandler("history", history_command))
+    application.add_handler(CommandHandler("agents", agents_command))
+    application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, text_message))
     return application
 
 
@@ -221,31 +267,70 @@ def _parse_allowed_user_ids(raw_value: str) -> set[str]:
     return {item.strip() for item in raw_value.split(",") if item.strip()}
 
 
-def _build_agent_stub_response(agent: AgentProfile, user_question: str, memory_context) -> str:
+async def _save_text_history(update: Update) -> None:
+    """Persist a Telegram text message if it has chat, user, and text."""
+    message = update.effective_message
+    chat = update.effective_chat
+    user = update.effective_user
+    if message is None or chat is None or user is None or not message.text:
+        return
+
+    await asyncio.to_thread(
+        append_history_message,
+        chat_id=chat.id,
+        user_id=user.id,
+        username=user.username or "",
+        first_name=user.first_name or "",
+        message_text=message.text,
+    )
+
+
+def _build_agent_stub_response(agent: AgentProfile, user_question: str, memory_context, history) -> str:
     """Build a deterministic placeholder response that uses loaded memory."""
-    summary = build_context_summary(memory_context)
-    summary_lines = "\n".join(f"- {item}" for item in summary)
-    if not summary_lines:
-        summary_lines = "- Контекст загружен, но краткие пункты не выделены"
+    recent_history = history[-3:]
+    recent_lines = "\n".join(
+        f"- {_history_author(message)}: {_compact_text(message.message_text)}" for message in recent_history
+    )
+    if not recent_lines:
+        recent_lines = "- История пока пустая"
 
     question = user_question or "(пустой вопрос)"
+    _ = build_context_summary(memory_context)
+    _ = build_agent_behavior_prompt(agent)
 
     return "\n".join(
         (
-            f"{agent.display_name}:",
-            "Я вижу память проекта.",
-            f"Роль: {agent.role}",
-            f"Загружено файлов: {len(memory_context.files)}",
-            f"Размер контекста: ~{memory_context.total_chars} символов",
-            "Краткий контекст:",
-            summary_lines,
+            f"{agent.display_name} / {agent.role}",
             "",
-            "Вопрос пользователя:",
-            f"\"{question}\"",
+            "Вопрос:",
+            question,
             "",
-            "Пока LLM не подключена, поэтому это тестовый ответ роли.",
+            "Память:",
+            f"загружено файлов: {len(memory_context.files)}",
+            "",
+            "История:",
+            f"загружено сообщений: {len(history)}",
+            "Последние сообщения:",
+            recent_lines,
+            "",
+            "Тестовый ответ:",
+            agent.stub_response,
         )
     )
+
+
+def _history_author(message) -> str:
+    """Return the best visible author name for history output."""
+    return message.username or message.first_name or message.user_id
+
+
+def _compact_text(text: str) -> str:
+    """Keep Telegram history snippets on one line."""
+    return text.replace("\n", " ").strip()
+
+
+# Backward-compatible alias for local handler tests.
+agent_message = text_message
 
 
 if __name__ == "__main__":

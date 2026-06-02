@@ -13,3 +13,5 @@ services:
         sync: false
       - key: MEMORY_LOCAL_PATH
         value: ./memory
+      - key: HISTORY_LIMIT
+        value: "30"

@@ -32,5 +32,5 @@ def load_settings() -> Settings:
         codex_command=os.getenv("CODEX_COMMAND", "codex"),
         codex_timeout_seconds=int(os.getenv("CODEX_TIMEOUT_SECONDS", "90")),
         max_chain_depth=int(os.getenv("MAX_CHAIN_DEPTH", "1")),
-        history_limit=int(os.getenv("HISTORY_LIMIT", "40")),
+        history_limit=int(os.getenv("HISTORY_LIMIT", "30")),
     )
